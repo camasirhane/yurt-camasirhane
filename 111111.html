@@ -1,0 +1,1006 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Yurt çamaşır randevusu</title>
+<meta name="theme-color" content="#1D5FD0">
+<meta name="description" content="Yurt çamaşırhanesi için Gmail girişli randevu uygulaması.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: tek sütun, telefon önce. Üstte başlık ve iki sekme (Randevu al, Randevularım). Randevu al sayfasında blok seçimi ve makine x saat tablosu, Randevularım sayfasında kendi randevuların. */
+:root {
+  --bg: #F2F5F6;
+  --surface: #FFFFFF;
+  --fg: #13222B;
+  --muted: #586972;
+  --line: #D3DDE2;
+  --accent: #1D5FD0;
+  --on-accent: #FFFFFF;
+  --accent-soft: #E3ECFB;
+  --taken: #E4EAED;
+  --taken-fg: #6F808A;
+  --warn-bg: #FFF1D6;
+  --warn-fg: #6B4A00;
+  --danger: #B3261E;
+  --scrim: rgba(10, 20, 26, 0.45);
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0F1A20;
+    --surface: #17252D;
+    --fg: #E7EEF1;
+    --muted: #9AAAB3;
+    --line: #2B3E48;
+    --accent: #6EA2FF;
+    --on-accent: #0B1A33;
+    --accent-soft: #1C2F52;
+    --taken: #1F313B;
+    --taken-fg: #8497A1;
+    --warn-bg: #3B2E10;
+    --warn-fg: #F3D48A;
+    --danger: #FF8A80;
+    --scrim: rgba(0, 0, 0, 0.6);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0F1A20;
+  --surface: #17252D;
+  --fg: #E7EEF1;
+  --muted: #9AAAB3;
+  --line: #2B3E48;
+  --accent: #6EA2FF;
+  --on-accent: #0B1A33;
+  --accent-soft: #1C2F52;
+  --taken: #1F313B;
+  --taken-fg: #8497A1;
+  --warn-bg: #3B2E10;
+  --warn-fg: #F3D48A;
+  --danger: #FF8A80;
+  --scrim: rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.45;
+  padding-block: 16px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.wrap { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+
+/* Üst başlık */
+.top { display: flex; align-items: center; gap: 12px; }
+.drum { flex: none; color: var(--accent); }
+.top h1 { margin: 0; font-family: var(--font-display); font-size: 21px; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
+.top p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
+.rules { margin: 0; color: var(--muted); font-size: 13px; }
+
+/* Sekmeler */
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--taken); border-radius: 12px; }
+.tabs a {
+  display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 6px 8px;
+  border-radius: 9px; color: var(--muted); font-weight: 600; text-decoration: none; text-align: center;
+}
+.tabs a[aria-current="page"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+.tabs .n { font-size: 12.5px; padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-variant-numeric: tabular-nums; }
+
+.banner { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-fg); font-size: 13.5px; }
+
+section { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+h2 { margin: 0; font-family: var(--font-display); font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.count { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.empty { margin: 0; padding: 14px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); font-size: 14px; }
+.empty a { color: var(--accent); font-weight: 600; }
+
+/* Randevularım sayfası */
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.card { display: flex; flex-direction: column; gap: 10px; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.card .t { font-family: var(--font-display); font-size: 18px; font-weight: 700; }
+.card .s { color: var(--muted); font-variant-numeric: tabular-nums; }
+.card .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Blok seçimi */
+.blocks { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+.chip {
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding: 8px 0 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; min-width: 0;
+}
+.chip b { font-family: var(--font-display); font-size: 17px; line-height: 1.1; }
+.chip span { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.chip[aria-pressed="true"] span { color: var(--on-accent); opacity: 0.85; }
+.hint { margin: 0; color: var(--muted); font-size: 12.5px; }
+
+/* Makine x saat tablosu */
+.grid { display: grid; grid-template-columns: 46px repeat(5, minmax(0, 1fr)); gap: 4px; }
+.corner, .th, .rowlabel { display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.corner { font-size: 11px; }
+.th { font-weight: 600; padding: 4px 0; border-radius: 6px; }
+.th.now { background: var(--accent-soft); color: var(--accent); }
+.rowlabel { font-weight: 600; }
+.cell {
+  height: 42px; min-width: 0; padding: 0 2px;
+  border-radius: 8px; border: 1px solid var(--line); background: var(--surface);
+  font-size: 11px; font-weight: 600; letter-spacing: 0.01em;
+}
+.cell.taken { background: var(--taken); border-color: var(--taken); color: var(--taken-fg); }
+.cell.mine { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.rowlabel.broken { color: var(--warn-fg); }
+.rowlabel.btnlabel { min-height: 42px; border: 1px dashed var(--accent); border-radius: 8px; background: transparent; color: var(--accent); font-weight: 600; }
+.rowlabel.btnlabel.broken { background: var(--warn-bg); border: 1px solid var(--warn-fg); color: var(--warn-fg); }
+.brokenbar { grid-column: 2 / -1; display: flex; align-items: center; justify-content: center; min-height: 42px; padding: 0 8px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-fg); font-size: 12.5px; font-weight: 600; text-align: center; }
+.admin { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.admin p { margin: 0; font-size: 13px; color: var(--muted); min-width: 0; }
+.admin .btn { min-height: 38px; white-space: nowrap; flex: none; }
+.card .warn { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-fg); font-size: 13px; }
+.sw.broken { background: var(--warn-bg); border-color: var(--warn-fg); }
+.reservedbar { grid-column: 2 / -1; display: flex; align-items: center; justify-content: center; min-height: 42px; padding: 0 8px; border-radius: 8px; border: 1px dashed var(--line); color: var(--muted); font-size: 12.5px; text-align: center; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--muted); }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.sw { width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--line); background: var(--surface); }
+.sw.taken { background: var(--taken); border-color: var(--taken); }
+.sw.mine { background: var(--accent); border-color: var(--accent); }
+
+/* Alttan açılan panel */
+.scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 20; }
+.sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 21;
+  max-width: 560px; margin: 0 auto;
+  background: var(--surface); border: 1px solid var(--line); border-bottom: 0; border-radius: 16px 16px 0 0;
+  padding-top: 16px;
+  padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 12px;
+  max-height: 85%; overflow-y: auto;
+}
+.sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.sheet-head h3 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 700; }
+.sheet-head p { margin: 2px 0 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+.x { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: transparent; font-size: 20px; line-height: 1; }
+#sheet-status { margin: 0; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.field input {
+  font: inherit; font-size: 16px; color: var(--fg); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+}
+#sheet-msg { margin: 0; color: var(--danger); font-size: 13.5px; }
+#sheet-msg:empty { display: none; }
+.actions { display: flex; flex-direction: column; gap: 8px; }
+.btn {
+  min-height: 46px; padding: 10px 14px; border-radius: 10px; font-weight: 600;
+  border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent);
+}
+.btn.secondary { background: transparent; color: var(--accent); }
+.btn.danger { background: transparent; border-color: var(--line); color: var(--danger); }
+.btn.danger.sure { background: var(--danger); border-color: var(--danger); color: var(--bg); }
+.btn:disabled { opacity: 0.5; }
+.card .btn { min-height: 42px; flex: 1 1 140px; }
+
+.toast {
+  position: fixed; z-index: 30; left: 50%; transform: translateX(-50%);
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  max-width: calc(100% - 32px);
+  background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 14px; font-weight: 500;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cell, .chip, .btn, .tabs a { transition: background-color 0.12s, border-color 0.12s; }
+}
+</style>
+<style>
+:root { color-scheme: light; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark; } }
+[hidden] { display: none !important; }
+body { margin: 0; }
+img { max-width: 100%; }
+#app { display: flex; flex-direction: column; gap: 18px; }
+main { display: flex; flex-direction: column; gap: 18px; }
+
+.userbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13.5px; color: var(--muted); }
+.userbar .who { min-width: 0; overflow-wrap: anywhere; }
+.userbar b { color: var(--fg); font-weight: 600; }
+.role { display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 12px; }
+.linkbtn { flex: none; background: none; border: 0; padding: 8px 0 8px 8px; color: var(--accent); font-weight: 600; }
+
+.login { display: flex; flex-direction: column; gap: 14px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.login h2 { margin: 0; font-size: 15px; }
+.login p { margin: 0; color: var(--muted); }
+.gbtn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; }
+.gbtn .g { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-family: var(--font-display); font-size: 13px; font-weight: 700; }
+#login-msg { color: var(--danger); }
+#login-msg:empty { display: none; }
+
+.tabs.three { grid-template-columns: 1fr 1fr 1fr; }
+.tabs.three a { font-size: 13.5px; }
+
+.form { display: flex; flex-direction: column; gap: 10px; }
+.form select { font: inherit; font-size: 16px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.form input { font: inherit; font-size: 16px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.rowitem { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.rowitem .e { min-width: 0; overflow-wrap: anywhere; }
+.rowitem .r { color: var(--muted); font-size: 13px; }
+.rowitem .btn { min-height: 38px; padding: 6px 12px; flex: none; }
+.rowlabel.special { color: var(--accent); }
+.legend .sp { color: var(--accent); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <svg class="drum" width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+      <rect x="5" y="4" width="30" height="32" rx="5"/>
+      <circle cx="20" cy="22" r="9.5"/>
+      <path d="M13.5 22.5c2 -2 4 2 6.5 0s4.5 -2 6.5 0" stroke-width="1.8"/>
+      <circle cx="11" cy="9.5" r="1.1" fill="currentColor" stroke="none"/>
+      <circle cx="15.5" cy="9.5" r="1.1" fill="currentColor" stroke="none"/>
+    </svg>
+    <div>
+      <h1>Yurt çamaşır randevusu</h1>
+      <p id="today">Bugün</p>
+    </div>
+  </header>
+
+  <section id="screen-setup" hidden>
+    <p class="banner">Uygulamanın ayarları henüz yapılmamış. <b>config.js</b> dosyasındaki BURAYA yazan yerleri doldurman gerekiyor.</p>
+  </section>
+
+  <section id="screen-login" class="login" hidden>
+    <h2>Giriş</h2>
+    <p>Randevu almak için Gmail hesabınla giriş yap.</p>
+    <button class="gbtn" id="login-btn" type="button"><span class="g" aria-hidden="true">G</span>Google ile giriş yap</button>
+    <p id="login-msg" role="alert"></p>
+  </section>
+
+  <div id="app" hidden>
+    <div class="userbar">
+      <span class="who" id="who"></span>
+      <button class="linkbtn" id="logout" type="button">Çıkış</button>
+    </div>
+
+    <nav class="tabs" id="tabs" aria-label="Sayfalar">
+      <a id="tab-book" href="#randevu-al">Randevu al</a>
+      <a id="tab-mine" href="#randevularim">Randevularım <span class="n" id="tab-count"></span></a>
+      <a id="tab-admin" href="#yonetim" hidden>Yönetim</a>
+    </nav>
+
+    <p class="banner" id="banner" role="status" hidden></p>
+
+    <main id="view-book">
+      <section aria-labelledby="h-book">
+        <p class="hint">Randevular her gün 00:00'da açılır. Bir günde en fazla 2 randevu alabilirsin. Her randevu 2 saat sürer.</p>
+        <div class="sec-head"><h2 id="h-book">Blok seç</h2></div>
+        <div class="blocks" id="blocks" role="group" aria-label="Blok seç"></div>
+        <p class="hint" id="block-hint"></p>
+        <div class="admin" id="admin" hidden><p id="admin-text">Yurt yönetimi</p><button class="btn secondary" id="admin-toggle" type="button">Arızalı makineleri düzenle</button></div>
+        <div class="grid" id="grid"></div>
+        <ul class="legend" aria-label="Renklerin anlamı">
+          <li><span class="sw"></span>boş</li>
+          <li><span class="sw taken"></span>dolu</li>
+          <li><span class="sw mine"></span>sen</li>
+          <li><span class="sw broken"></span>arızalı</li>
+        </ul>
+      </section>
+    </main>
+
+    <main id="view-mine" hidden>
+      <section aria-labelledby="h-mine">
+        <div class="sec-head"><h2 id="h-mine">Bugünkü randevularım</h2><span class="count" id="mine-count"></span></div>
+        <ul class="list" id="mine-list"></ul>
+        <p class="hint">Bir randevuyu iptal edersen hemen boş görünür, isteyen biri alabilir.</p>
+      </section>
+    </main>
+
+    <main id="view-admin" hidden>
+      <section aria-labelledby="h-admin">
+        <div class="sec-head"><h2 id="h-admin">Kullanıcı rolleri</h2></div>
+        <p class="hint">Gmail adresi ekleyerek özel öğrenci ya da yönetim yetkisi verirsin. Listede olmayan herkes normal öğrencidir.</p>
+        <form class="form" id="role-form">
+          <label class="field" for="role-email">Gmail adresi
+            <input id="role-email" type="email" inputmode="email" autocomplete="off" autocapitalize="off" required>
+          </label>
+          <label class="field" for="role-role">Rol
+            <select id="role-role">
+              <option value="ozel">Özel öğrenci</option>
+              <option value="admin">Yurt yönetimi</option>
+            </select>
+          </label>
+          <button class="btn" type="submit">Ekle</button>
+        </form>
+        <ul class="list" id="role-list"></ul>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+  <div class="sheet-head">
+    <div>
+      <h3 id="sheet-title"></h3>
+      <p id="sheet-sub"></p>
+    </div>
+    <button class="x" id="sheet-close" type="button" aria-label="Kapat">×</button>
+  </div>
+  <p id="sheet-status"></p>
+  <label class="field" id="room-wrap" for="room">Oda no (isteğe bağlı, çamaşırın unutulursa seni bulmaları için)
+    <input id="room" type="text" inputmode="numeric" maxlength="12" autocomplete="off">
+  </label>
+  <p id="sheet-msg" role="alert"></p>
+  <div class="actions" id="sheet-actions"></div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="config.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, collection, doc, getDoc, setDoc, deleteDoc, query, where, onSnapshot, writeBatch, getDocs } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+(function () {
+  "use strict";
+
+  // Blok başına makine sayısı. Bir bloğun makine sayısı farklıysa burayı değiştirmek yeterli.
+  // (Güvenlik kuralları en fazla 30 makineye izin verir.)
+  var MACHINES = { A: 15, B: 15, C: 15, D: 15, E: 15, F: 15, G: 15, H: 15 };
+  var BLOCKS = Object.keys(MACHINES);
+  var HOURS = [8, 10, 12, 14, 16];
+  var MAX_PER_DAY = 2;
+  // Her bloktaki ilk bu kadar makineyi sadece özel öğrenciler alabilir.
+  var RESERVED = 2;
+  var TZ = "Europe/Istanbul";
+  // Deneme için geçmiş saatler de alınabilir. true yaparsan saati geçen randevular kapanır.
+  var CLOSE_PAST_HOURS = false;
+
+  var cfg = window.YURT_CONFIG || {};
+  var OWNER = String(cfg.ownerEmail || "").trim().toLowerCase();
+
+  var app = null, auth = null, db = null;
+  var me = null, role = "normal";
+  var docs = new Map(), broken = new Set(), roleRows = [];
+  var block = "A", view = "book", editMode = false;
+  var dateKey = "", nowMin = 0;
+  var unsubDay = null, unsubMachines = null, unsubRole = null, unsubRoles = null;
+  var bannerMsg = "", loaded = false;
+  var sheet = null, busy = false, confirmId = "", toastTimer = null;
+
+  function $(s) { return document.querySelector(s); }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function pad(n) { return String(n).padStart(2, "0"); }
+  function hourLabel(h) { return pad(h) + ":00–" + pad(h + 2) + ":00"; }
+  function slotId(b, m, h) { return dateKey + "_" + b + "_" + m + "_" + h; }
+  function ticketId(n) { return me.uid + "_" + dateKey + "_" + n; }
+
+  function istNow() {
+    var parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+    }).formatToParts(new Date());
+    function g(t) { return parts.find(function (p) { return p.type === t; }).value; }
+    return { key: g("year") + "-" + g("month") + "-" + g("day"), min: (+g("hour")) * 60 + (+g("minute")) };
+  }
+  function isPassed(h) { return CLOSE_PAST_HOURS && nowMin >= (h + 2) * 60; }
+  function isCurrent(h) { return nowMin >= h * 60 && nowMin < (h + 2) * 60; }
+
+  function isBroken(b, m) { return broken.has(b + "_" + m); }
+  function canBook(m) { return m > RESERVED || role === "ozel"; }
+  function isAdmin() { return role === "admin"; }
+  function roleName(r) { return r === "admin" ? "Yurt yönetimi" : r === "ozel" ? "Özel öğrenci" : ""; }
+
+  function mineList() {
+    var out = [];
+    docs.forEach(function (d, id) { if (me && d.ownerUid === me.uid) out.push({ id: id, d: d }); });
+    out.sort(function (a, b) { return a.d.hour - b.d.hour || a.d.block.localeCompare(b.d.block) || a.d.machine - b.d.machine; });
+    return out;
+  }
+
+  /* ---------- Ekranlar ---------- */
+
+  function showScreen(which) {
+    $("#screen-setup").hidden = which !== "setup";
+    $("#screen-login").hidden = which !== "login";
+    $("#app").hidden = which !== "app";
+  }
+
+  /* ---------- Çizim ---------- */
+
+  function renderBanner() {
+    var b = $("#banner");
+    b.hidden = !bannerMsg;
+    b.textContent = bannerMsg;
+  }
+
+  function renderHeader() {
+    $("#today").textContent = new Intl.DateTimeFormat("tr-TR", {
+      timeZone: TZ, weekday: "long", day: "numeric", month: "long"
+    }).format(new Date());
+  }
+
+  function renderUser() {
+    var w = $("#who");
+    w.textContent = "";
+    if (!me) return;
+    w.append(el("b", null, me.name || me.email));
+    var rn = roleName(role);
+    if (rn) w.append(el("span", "role", rn));
+  }
+
+  function renderTabs() {
+    var tb = $("#tab-book"), tm = $("#tab-mine"), ta = $("#tab-admin");
+    ta.hidden = !isAdmin();
+    $("#tabs").classList.toggle("three", isAdmin());
+    [["book", tb], ["mine", tm], ["admin", ta]].forEach(function (p) {
+      if (view === p[0]) p[1].setAttribute("aria-current", "page"); else p[1].removeAttribute("aria-current");
+    });
+    var n = mineList().length;
+    $("#tab-count").textContent = n ? n + "/" + MAX_PER_DAY : "";
+    $("#tab-count").hidden = !n;
+  }
+
+  function renderAdminBar() {
+    var a = $("#admin");
+    a.hidden = !(isAdmin() && view === "book");
+    $("#admin-text").textContent = editMode ? "Bir makine numarasına dokun: arızalı olarak işaretle ya da kaldır." : "Yurt yönetimi";
+    $("#admin-toggle").textContent = editMode ? "Bitti" : "Arızalı makineleri düzenle";
+  }
+
+  function button(text, cls, fn, disabled) {
+    var b = el("button", "btn " + (cls || ""), text);
+    b.type = "button";
+    b.disabled = !!disabled;
+    b.addEventListener("click", fn);
+    return b;
+  }
+
+  function renderMine() {
+    var list = $("#mine-list");
+    list.textContent = "";
+    var mine = mineList();
+    $("#mine-count").textContent = mine.length + " / " + MAX_PER_DAY;
+    if (!mine.length) {
+      var li = el("li", "empty", "Bugün randevun yok. ");
+      var a = el("a", null, "Randevu al");
+      a.href = "#randevu-al";
+      li.append(a, document.createTextNode("."));
+      list.append(li);
+      return;
+    }
+    mine.forEach(function (it) {
+      var d = it.d;
+      var slot = { block: d.block, machine: d.machine, hour: d.hour };
+      var card = el("li", "card");
+      var head = el("div");
+      head.append(el("div", "t", "Blok " + d.block + " · Makine " + d.machine));
+      head.append(el("div", "s", hourLabel(d.hour) + (d.room ? " · Oda " + d.room : "")));
+      var acts = el("div", "acts");
+      if (confirmId !== it.id) {
+        acts.append(button("İptal et", "danger", function () { confirmId = it.id; renderMine(); }, busy));
+      } else {
+        acts.append(button("Evet, iptal et", "danger sure", function () { cancelFromList(slot); }, busy));
+        acts.append(button("Vazgeç", "secondary", function () { confirmId = ""; renderMine(); }));
+      }
+      card.append(head);
+      if (isBroken(d.block, d.machine)) card.append(el("p", "warn", "Bu makine arızalı. Randevuyu iptal edip başka bir makineden al."));
+      card.append(acts);
+      list.append(card);
+    });
+  }
+
+  function freeCounts() {
+    var taken = {};
+    docs.forEach(function (d) {
+      if (!isBroken(d.block, d.machine) && canBook(d.machine)) {
+        var k = d.block + "_" + d.hour;
+        taken[k] = (taken[k] || 0) + 1;
+      }
+    });
+    var out = {};
+    BLOCKS.forEach(function (b) {
+      var avail = 0;
+      for (var m = 1; m <= MACHINES[b]; m++) if (!isBroken(b, m) && canBook(m)) avail++;
+      var free = 0;
+      HOURS.forEach(function (h) {
+        if (!isPassed(h)) free += Math.max(0, avail - (taken[b + "_" + h] || 0));
+      });
+      out[b] = free;
+    });
+    return out;
+  }
+
+  function renderBlocks() {
+    var wrap = $("#blocks");
+    var counts = freeCounts();
+    wrap.textContent = "";
+    BLOCKS.forEach(function (b) {
+      var c = el("button", "chip");
+      c.type = "button";
+      c.setAttribute("aria-pressed", b === block ? "true" : "false");
+      c.setAttribute("aria-label", "Blok " + b + ", " + counts[b] + " boş randevu");
+      c.append(el("b", null, b), el("span", null, String(counts[b])));
+      c.addEventListener("click", function () { block = b; renderBlocks(); renderGrid(); });
+      wrap.append(c);
+    });
+    $("#block-hint").textContent = "Blok " + block + " · " + MACHINES[block] + " makine, ilk " + RESERVED + " tanesi özel öğrenciler için. Harflerin altındaki sayı senin için boş randevu sayısı.";
+  }
+
+  function cellFor(m, h) {
+    var d = docs.get(slotId(block, m, h));
+    var state = "free", label = "", word = "boş";
+    if (isPassed(h)) { state = "past"; label = "·"; word = "saati geçti"; }
+    else if (d) {
+      if (me && d.ownerUid === me.uid) { state = "mine"; label = "sen"; word = "senin"; }
+      else { state = "taken"; label = "dolu"; word = "dolu"; }
+    }
+    var b = el("button", "cell " + state, label);
+    b.type = "button";
+    b.dataset.m = String(m);
+    b.dataset.h = String(h);
+    b.setAttribute("aria-label", "Makine " + m + ", " + hourLabel(h) + ", " + word);
+    if (state === "past") b.disabled = true;
+    return b;
+  }
+
+  function renderGrid() {
+    var g = $("#grid");
+    g.textContent = "";
+    g.append(el("div", "corner", "Makine"));
+    HOURS.forEach(function (h) { g.append(el("div", "th" + (isCurrent(h) ? " now" : ""), pad(h) + ":00")); });
+    for (var m = 1; m <= MACHINES[block]; m++) {
+      var br = isBroken(block, m);
+      var rs = m <= RESERVED;
+      var locked = rs && role !== "ozel";
+      var cls = "rowlabel" + (br ? " broken" : "") + (rs && !br && !locked ? " special" : "");
+      if (editMode) {
+        var lb = el("button", cls + " btnlabel", String(m));
+        lb.type = "button";
+        lb.dataset.m = String(m);
+        lb.setAttribute("aria-label", "Makine " + m + (br ? ", arızalı, işareti kaldırmak için dokun" : ", arızalı olarak işaretlemek için dokun"));
+        g.append(lb);
+      } else {
+        g.append(el("div", cls, String(m)));
+      }
+      if (br) g.append(el("div", "brokenbar", "Arızalı, randevu alınamaz"));
+      else if (locked) g.append(el("div", "reservedbar", "Özel öğrenciler için ayrılmış"));
+      else HOURS.forEach(function (h) { var c = cellFor(m, h); if (editMode) c.disabled = true; g.append(c); });
+    }
+  }
+
+  function renderRoles() {
+    var list = $("#role-list");
+    list.textContent = "";
+    if (OWNER) {
+      var o = el("li", "rowitem");
+      var ot = el("div", "e", OWNER);
+      ot.append(el("div", "r", "Yurt yönetimi (ana hesap, silinemez)"));
+      o.append(ot);
+      list.append(o);
+    }
+    roleRows.forEach(function (r) {
+      if (r.email === OWNER) return;
+      var li = el("li", "rowitem");
+      var t = el("div", "e", r.email);
+      t.append(el("div", "r", roleName(r.role)));
+      li.append(t, button("Kaldır", "danger", function () { removeRole(r.email); }, busy));
+      list.append(li);
+    });
+  }
+
+  function render() {
+    renderBanner();
+    renderUser();
+    renderTabs();
+    renderAdminBar();
+    if (view === "mine") renderMine();
+    else if (view === "admin") renderRoles();
+    else { renderBlocks(); renderGrid(); }
+    if (sheet) renderSheet();
+  }
+
+  /* ---------- Sayfa seçimi ---------- */
+
+  function route() {
+    var h = (location.hash || "").replace("#", "");
+    view = h === "randevularim" ? "mine" : h === "yonetim" && isAdmin() ? "admin" : "book";
+    $("#view-book").hidden = view !== "book";
+    $("#view-mine").hidden = view !== "mine";
+    $("#view-admin").hidden = view !== "admin";
+    confirmId = "";
+    if (sheet) closeSheet();
+    window.scrollTo(0, 0);
+    render();
+  }
+
+  /* ---------- Alt panel ---------- */
+
+  function openSheet(slot) {
+    sheet = { block: slot.block, machine: slot.machine, hour: slot.hour, confirm: false, msg: "" };
+    try { $("#room").value = localStorage.getItem("camasir-oda") || ""; } catch (e) {}
+    $("#scrim").hidden = false;
+    $("#sheet").hidden = false;
+    renderSheet();
+    $("#sheet-close").focus();
+  }
+  function closeSheet() {
+    sheet = null;
+    $("#scrim").hidden = true;
+    $("#sheet").hidden = true;
+  }
+
+  function renderSheet() {
+    var s = sheet;
+    var id = slotId(s.block, s.machine, s.hour);
+    var d = docs.get(id);
+    var mine = !!(d && me && d.ownerUid === me.uid);
+    var kind = isPassed(s.hour) ? "past" : !d ? "free" : mine ? "mine" : "taken";
+    var canAct = !!me && !busy;
+
+    $("#sheet-title").textContent = "Blok " + s.block + " · Makine " + s.machine;
+    $("#sheet-sub").textContent = hourLabel(s.hour);
+    $("#sheet-msg").textContent = s.msg || "";
+    $("#room-wrap").hidden = kind !== "free";
+
+    var texts = {
+      past: "Bu saat geçti.",
+      free: "Bu randevu boş.",
+      mine: "Bu randevu senin. İptal edersen hemen boş görünür.",
+      taken: d ? "Bu randevuyu " + (d.ownerName || "başka biri") + " aldı." + (d.room ? " Oda " + d.room + "." : "") : ""
+    };
+    $("#sheet-status").textContent = texts[kind];
+
+    var a = $("#sheet-actions");
+    a.textContent = "";
+    if (kind === "free") a.append(button("Randevu al", "", function () { book(s); }, !canAct));
+    if (kind === "mine") {
+      if (!s.confirm) {
+        a.append(button("Randevuyu iptal et", "danger", function () { s.confirm = true; renderSheet(); }, !canAct));
+      } else {
+        a.append(button("Evet, iptal et", "danger sure", function () { cancelFromSheet(s); }, !canAct));
+        a.append(button("Vazgeç", "secondary", function () { s.confirm = false; renderSheet(); }));
+      }
+    }
+    if (kind === "taken" || kind === "past") a.append(button("Kapat", "secondary", closeSheet));
+  }
+
+  /* ---------- İşlemler ---------- */
+
+  function toast(t) {
+    var e = $("#toast");
+    e.textContent = t;
+    e.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { e.hidden = true; }, 2600);
+  }
+  function setMsg(t) { if (sheet) sheet.msg = t; }
+  function genericError(e) {
+    if (e && e.code === "unavailable") return "İnternete ulaşılamıyor. Bağlantını kontrol edip tekrar dene.";
+    return "İşlem tamamlanamadı. Bir daha dene.";
+  }
+
+  async function book(s) {
+    if (busy || !me) return;
+    if (!canBook(s.machine)) { setMsg("Bu makine özel öğrenciler için ayrılmış."); return renderSheet(); }
+    if (isBroken(s.block, s.machine)) { setMsg("Bu makine arızalı."); return renderSheet(); }
+    if (mineList().length >= MAX_PER_DAY) {
+      setMsg("Bugün en fazla " + MAX_PER_DAY + " randevu alabilirsin. Önce Randevularım sayfasından birini iptal et.");
+      return renderSheet();
+    }
+    busy = true; setMsg(""); renderSheet();
+    var ok = false;
+    var id = slotId(s.block, s.machine, s.hour);
+    try {
+      var room = ($("#room").value || "").trim().slice(0, 12);
+      try { localStorage.setItem("camasir-oda", room); } catch (e) {}
+      var refs = [1, 2].map(function (n) { return doc(db, "tickets", ticketId(n)); });
+      var snaps = await Promise.all(refs.map(function (r) { return getDoc(r); }));
+      // Bağlı randevusu olmayan eski bilet kalmışsa temizle.
+      for (var i = 0; i < 2; i++) {
+        if (loaded && snaps[i].exists() && !docs.has(snaps[i].data().booking)) {
+          await deleteDoc(refs[i]);
+          snaps[i] = { exists: function () { return false; } };
+        }
+      }
+      var n = !snaps[0].exists() ? 1 : !snaps[1].exists() ? 2 : 0;
+      if (!n) {
+        setMsg("Bugün en fazla " + MAX_PER_DAY + " randevu alabilirsin.");
+      } else {
+        var batch = writeBatch(db);
+        batch.set(doc(db, "bookings", id), {
+          date: dateKey, block: s.block, machine: s.machine, hour: s.hour, ticket: n,
+          ownerUid: me.uid, ownerName: (me.name || "").slice(0, 60), room: room,
+          createdAt: new Date().toISOString()
+        });
+        batch.set(refs[n - 1], { uid: me.uid, booking: id });
+        await batch.commit();
+        ok = true;
+      }
+    } catch (e) {
+      var msg = genericError(e);
+      if (e && e.code === "permission-denied") {
+        msg = "Bu randevuyu şu an alamazsın. Sayfayı yenileyip tekrar dene.";
+        try {
+          var cur = await getDoc(doc(db, "bookings", id));
+          if (cur.exists() && cur.data().ownerUid !== me.uid) msg = "Bu randevu az önce alındı.";
+        } catch (e2) {}
+      }
+      setMsg(msg);
+    }
+    busy = false;
+    if (ok) { closeSheet(); toast("Randevu alındı"); render(); }
+    else if (sheet) renderSheet();
+  }
+
+  // İptal: randevu ve bileti birlikte silinir, randevu herkese boş görünür. Hata varsa metin döner.
+  async function cancelBooking(s) {
+    if (!me) return "Bu işlem için giriş gerekiyor.";
+    try {
+      var id = slotId(s.block, s.machine, s.hour);
+      var d = docs.get(id);
+      if (!d) return "";
+      if (d.ownerUid !== me.uid) return "Bu randevu artık sana ait değil.";
+      var tRef = doc(db, "tickets", me.uid + "_" + d.date + "_" + d.ticket);
+      var tSnap = await getDoc(tRef);
+      var batch = writeBatch(db);
+      batch.delete(doc(db, "bookings", id));
+      if (tSnap.exists()) batch.delete(tRef);
+      await batch.commit();
+      return "";
+    } catch (e) { return genericError(e); }
+  }
+
+  async function cancelFromSheet(s) {
+    if (busy) return;
+    busy = true; setMsg(""); renderSheet();
+    var err = await cancelBooking(s);
+    busy = false;
+    if (!err) { closeSheet(); toast("Randevu iptal edildi"); render(); }
+    else { setMsg(err); if (sheet) renderSheet(); }
+  }
+
+  async function cancelFromList(s) {
+    if (busy) return;
+    busy = true; renderMine();
+    var err = await cancelBooking(s);
+    busy = false;
+    confirmId = "";
+    toast(err || "Randevu iptal edildi");
+    render();
+  }
+
+  // Sadece yurt yönetimi arıza işaretleyebilir (güvenlik kuralları da bunu zorunlu tutar).
+  async function toggleBroken(b, m) {
+    if (!me || !isAdmin() || busy) return;
+    busy = true;
+    var was = isBroken(b, m);
+    var ref = doc(db, "machines", b + "_" + m);
+    try {
+      if (was) await deleteDoc(ref);
+      else await setDoc(ref, { block: b, machine: m, broken: true });
+      toast("Blok " + b + " Makine " + m + (was ? " tekrar kullanılabilir" : " arızalı olarak işaretlendi"));
+    } catch (e) {
+      toast(e && e.code === "permission-denied" ? "Bunu sadece yurt yönetimi yapabilir." : genericError(e));
+    }
+    busy = false;
+  }
+
+  async function addRole(email, r) {
+    if (!isAdmin() || busy) return;
+    email = String(email || "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast("Geçerli bir e-posta adresi yaz."); return; }
+    busy = true;
+    try {
+      await setDoc(doc(db, "roles", email), { role: r });
+      $("#role-email").value = "";
+      toast(email + " eklendi");
+    } catch (e) { toast(e && e.code === "permission-denied" ? "Bunu sadece yurt yönetimi yapabilir." : genericError(e)); }
+    busy = false;
+  }
+
+  async function removeRole(email) {
+    if (!isAdmin() || busy) return;
+    busy = true;
+    try { await deleteDoc(doc(db, "roles", email)); toast(email + " kaldırıldı"); }
+    catch (e) { toast(genericError(e)); }
+    busy = false;
+  }
+
+  /* ---------- Veri ---------- */
+
+  function stopAll() {
+    [unsubDay, unsubMachines, unsubRole, unsubRoles].forEach(function (u) { if (u) u(); });
+    unsubDay = unsubMachines = unsubRole = unsubRoles = null;
+    docs = new Map(); broken = new Set(); roleRows = [];
+    role = "normal"; editMode = false; bannerMsg = ""; loaded = false;
+  }
+
+  function onDataError(e) {
+    if (window.console) console.error(e);
+    bannerMsg = "Randevulara ulaşılamıyor. Sayfayı yenile. Sorun sürerse yurt yönetimine haber ver.";
+    renderBanner();
+  }
+
+  function subscribeDay() {
+    if (unsubDay) { unsubDay(); unsubDay = null; }
+    docs = new Map();
+    unsubDay = onSnapshot(query(collection(db, "bookings"), where("date", "==", dateKey)), function (snap) {
+      var next = new Map();
+      snap.forEach(function (d) { next.set(d.id, d.data()); });
+      docs = next;
+      loaded = true;
+      bannerMsg = "";
+      render();
+    }, onDataError);
+  }
+
+  function subscribeMachines() {
+    unsubMachines = onSnapshot(collection(db, "machines"), function (snap) {
+      var next = new Set();
+      snap.forEach(function (d) {
+        var x = d.data();
+        if (x && x.broken) next.add(x.block + "_" + x.machine);
+      });
+      broken = next;
+      render();
+    }, onDataError);
+  }
+
+  function subscribeRole() {
+    unsubRole = onSnapshot(doc(db, "roles", me.email), function (snap) {
+      var r = snap.exists() ? snap.data().role : "normal";
+      role = r === "admin" || r === "ozel" ? r : "normal";
+      if (OWNER && me.email === OWNER) role = "admin";
+      if (isAdmin() && !unsubRoles) subscribeRoles();
+      if (!isAdmin()) {
+        if (unsubRoles) { unsubRoles(); unsubRoles = null; }
+        editMode = false;
+        if (view === "admin") location.hash = "#randevu-al";
+      }
+      route();
+    }, function () {
+      // Rol okunamazsa normal öğrenci gibi devam et, ana çıkarım yine OWNER ile yapılır.
+      role = OWNER && me.email === OWNER ? "admin" : "normal";
+      if (isAdmin() && !unsubRoles) subscribeRoles();
+      render();
+    });
+  }
+
+  function subscribeRoles() {
+    unsubRoles = onSnapshot(collection(db, "roles"), function (snap) {
+      var rows = [];
+      snap.forEach(function (d) { var x = d.data(); rows.push({ email: d.id, role: x.role }); });
+      rows.sort(function (a, b) { return a.email.localeCompare(b.email); });
+      roleRows = rows;
+      render();
+    }, function () {});
+  }
+
+  // Geçmiş günlerden kalan kendi randevularını siler, veritabanı dolmasın.
+  async function cleanup() {
+    try {
+      var snap = await getDocs(query(collection(db, "bookings"), where("ownerUid", "==", me.uid)));
+      var old = [];
+      snap.forEach(function (d) { if (d.data().date < dateKey) old.push(d); });
+      for (var i = 0; i < Math.min(old.length, 10); i++) {
+        var x = old[i].data();
+        var tRef = doc(db, "tickets", me.uid + "_" + x.date + "_" + x.ticket);
+        var t = await getDoc(tRef);
+        var b = writeBatch(db);
+        b.delete(old[i].ref);
+        if (t.exists()) b.delete(tRef);
+        await b.commit();
+      }
+    } catch (e) {}
+  }
+
+  function tick() {
+    var n = istNow();
+    nowMin = n.min;
+    if (n.key !== dateKey) {
+      dateKey = n.key;
+      renderHeader();
+      if (sheet) closeSheet();
+      if (me) subscribeDay();
+    }
+    if (me) render();
+  }
+
+  /* ---------- Giriş ---------- */
+
+  async function login() {
+    var m = $("#login-msg");
+    m.textContent = "";
+    var provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    try {
+      await signInWithPopup(auth, provider);
+    } catch (e) {
+      if (e && (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment")) {
+        try { await signInWithRedirect(auth, provider); return; } catch (e2) {}
+      }
+      if (e && (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request")) return;
+      if (e && e.code === "auth/unauthorized-domain") m.textContent = "Bu internet adresi Firebase'de yetkili değil. Kurulum adımlarındaki yetkili alan adı ayarını yap.";
+      else m.textContent = "Giriş yapılamadı. Bir daha dene.";
+    }
+  }
+
+  function onUser(u) {
+    stopAll();
+    if (!u) {
+      me = null;
+      showScreen("login");
+      return;
+    }
+    me = { uid: u.uid, email: (u.email || "").toLowerCase(), name: u.displayName || "" };
+    showScreen("app");
+    subscribeRole();
+    subscribeMachines();
+    subscribeDay();
+    cleanup();
+    route();
+  }
+
+  /* ---------- Başlangıç ---------- */
+
+  var n0 = istNow();
+  dateKey = n0.key;
+  nowMin = n0.min;
+  renderHeader();
+
+  var fb = cfg.firebase || {};
+  var configured = fb.apiKey && String(fb.apiKey).indexOf("BURAYA") !== 0 && fb.projectId && String(fb.projectId).indexOf("BURAYA") !== 0;
+  if (!configured) {
+    showScreen("setup");
+    return;
+  }
+
+  app = initializeApp(fb);
+  auth = getAuth(app);
+  db = getFirestore(app);
+
+  window.addEventListener("hashchange", function () { if (me) route(); });
+  $("#login-btn").addEventListener("click", login);
+  $("#logout").addEventListener("click", function () { signOut(auth); });
+  $("#admin-toggle").addEventListener("click", function () { editMode = !editMode; render(); });
+  $("#sheet-close").addEventListener("click", closeSheet);
+  $("#scrim").addEventListener("click", closeSheet);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && sheet) closeSheet(); });
+  $("#role-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    addRole($("#role-email").value, $("#role-role").value);
+  });
+  $("#grid").addEventListener("click", function (e) {
+    var lb = e.target.closest ? e.target.closest("button.btnlabel") : null;
+    if (lb && editMode) { toggleBroken(block, +lb.dataset.m); return; }
+    var c = e.target.closest ? e.target.closest("button.cell") : null;
+    if (!c || c.disabled) return;
+    openSheet({ block: block, machine: +c.dataset.m, hour: +c.dataset.h });
+  });
+  setInterval(tick, 30000);
+
+  showScreen("login");
+  onAuthStateChanged(auth, onUser);
+})();
+</script>
+</body>
+</html>
